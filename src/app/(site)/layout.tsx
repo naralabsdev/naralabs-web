@@ -1,3 +1,4 @@
+import { Analytics } from "@vercel/analytics/next";
 import type { Metadata } from "next";
 
 import { AppProviders } from "@/app/(site)/providers";
@@ -23,6 +24,7 @@ export default function SiteRootLayout({
     <html lang="en">
       <body className="antialiased">
         <AppProviders>{children}</AppProviders>
+        <Analytics />
       </body>
     </html>
   );

@@ -1,3 +1,4 @@
+import { Analytics } from "@vercel/analytics/next";
 import { Footer, Layout, Navbar } from "nextra-theme-docs";
 import { getPageMap } from "nextra/page-map";
 import type { Metadata, Viewport } from "next";
@@ -64,6 +65,7 @@ export default async function DocsRootLayout({ children }: { children: ReactNode
         >
           {children}
         </Layout>
+        <Analytics />
       </body>
     </html>
   );

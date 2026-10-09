@@ -1,3 +1,4 @@
+import { Analytics } from "@vercel/analytics/next";
 import type { Metadata } from "next";
 
 import { AppProviders } from "@/app/(site)/providers";
@@ -23,6 +24,7 @@ export default function PlaygroundRootLayout({
     <html lang="en" className="h-full">
       <body className="h-full overflow-hidden bg-[#1e1e1e] antialiased text-[#d4d4d4]">
         <AppProviders>{children}</AppProviders>
+        <Analytics />
       </body>
     </html>
   );
