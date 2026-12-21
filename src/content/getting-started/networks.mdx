@@ -29,11 +29,15 @@ curl "http://localhost:8080/v1/stats?network=testnet"
 
 The `/v1/stats` endpoint returns per-network metrics:
 
-- Total indexed events
-- Contracts tracked
-- Events in the last 24 hours
-- Last ingested ledger and timestamp
+- `total_events`: total indexed events
+- `contract_count`: contracts tracked
+- `events_24h`: events in the last 24 hours
+- `last_ingested_ledger` and `last_indexed_at`: the latest ledger the indexer stored, and when it was stored
+- `chain_head_ledger`: the latest ledger reported by Stellar RPC
+- `ingest_lag_ledgers`: how many ledgers the indexer is behind `chain_head_ledger`. A value near 0 means the index is current. It is never negative.
 
-These stats appear on the homepage and list pages (`/events`, `/contracts`, `/schemas`).
+Both `chain_head_ledger` and `ingest_lag_ledgers` are left out of the response when the chain head cannot be read from Stellar RPC.
 
-Next: [Decoding & schemas](/docs/getting-started/decoding-events) · [Explorer](/docs/explorer/overview)
+The explorer shows these figures at the top of the events list (`/events`), as Total Events, Contracts Tracked, Last Indexed Ledger, Ingest Lag, and Events Today.
+
+Next: [Decoding & schemas](/docs/getting-started/decoding-events) · [Explorer](/docs/explorer/explorer-overview)

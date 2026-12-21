@@ -70,6 +70,19 @@ See [Decode API](/docs/api/decode-api).
 | GET | `/v1/contracts/{id}` | API key recommended | Contract detail |
 | GET | `/v1/contracts/{id}/events` | API key recommended | Contract events (paginated) |
 
+### Webhooks
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| POST | `/v1/webhooks` | API key | Register an HTTPS endpoint (secret returned once) |
+| GET | `/v1/webhooks` | API key | List your registrations |
+| GET | `/v1/webhooks/{id}` | API key | Get one registration |
+| PATCH | `/v1/webhooks/{id}` | API key | Change URL, contracts, event names, or active state |
+| DELETE | `/v1/webhooks/{id}` | API key | Delete a registration and its pending deliveries |
+| GET | `/v1/webhooks/{id}/deliveries` | API key | Delivery log, newest first |
+
+See [Webhooks](/docs/api/webhooks).
+
 ### Schema registry (SEP-0048)
 
 | Method | Path | Auth | Description |

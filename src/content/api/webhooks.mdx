@@ -1,0 +1,220 @@
+---
+title: Webhooks
+description: "Register an HTTPS endpoint and receive decoded Soroban contract events as signed POST requests"
+---
+
+# Webhooks
+
+Atlas sends each matching Soroban contract event as an HTTPS `POST` to a URL you register. When a schema is registered for the event, the body is the **decoded** event. When no schema exists, the body is the **raw** event, with its topics and value. Both carry the same metadata, so one receiver can handle both.
+
+**Authentication:** webhook management calls need an API key (`Authorization: Bearer nl_api_...`) or a session token. See [API Credentials](/docs/api/api-credentials).
+
+## Guarantees
+
+- **At least once.** After a retry, the same event can arrive more than once. Deduplicate on `event.id`, which is stable for each event.
+- **Forward only.** You receive events from the ledger after the registration (`start_ledger`). For history, use [`/v1/events`](/docs/api/overview) or `/v1/contracts/{id}/events`.
+- **Signed.** Every request carries an HMAC-SHA256 signature. Verify it before you trust the body.
+- **Not ordered across retries.** A retried event can arrive after newer events. Use `event.ledger` to order them.
+
+## Endpoints
+
+| Method | Path | Description |
+| --- | --- | --- |
+| POST | `/v1/webhooks` | Register an endpoint. The signing secret is returned once. |
+| GET | `/v1/webhooks` | List your registrations. |
+| GET | `/v1/webhooks/{id}` | Get one registration. |
+| PATCH | `/v1/webhooks/{id}` | Change `url`, `contract_ids`, `event_names`, or `active`. |
+| DELETE | `/v1/webhooks/{id}` | Delete the registration and its pending deliveries. |
+| GET | `/v1/webhooks/{id}/deliveries?limit=50` | Delivery log, newest first (maximum 200). |
+
+The full request and response schemas are in the OpenAPI document served at `/openapi.yaml`.
+
+### Register an endpoint
+
+```bash
+curl -sS -X POST "$BASE/v1/webhooks" \
+  -H "Authorization: Bearer $API_KEY" -H 'Content-Type: application/json' \
+  -d '{
+    "url": "https://example.com/naralabs/events",
+    "contract_ids": ["CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"],
+    "event_names": ["fee", "transfer"]
+  }'
+```
+
+```json
+{
+  "id": "c0b51db0-a4c5-4507-9fc6-783ec0684b31",
+  "network": "testnet",
+  "url": "https://example.com/naralabs/events",
+  "contract_ids": ["CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"],
+  "event_names": ["fee", "transfer"],
+  "start_ledger": 6347033,
+  "active": true,
+  "created_at": "2026-12-20T09:20:00Z",
+  "updated_at": "2026-12-20T09:20:00Z",
+  "secret": "whsec_..."
+}
+```
+
+Store `secret` now. The API does not return it again.
+
+### Rules for a registration
+
+- **`url`:** absolute, `https://`, at most 2048 characters, no credentials. It must not be a literal private, loopback, or link-local IP address. Redirects are not followed.
+- **`contract_ids`:** 1 to 20 contract IDs (`C` followed by 55 base32 characters), with no duplicates.
+- **`event_names`** (optional): up to 5 names. A name matches the first topic symbol of the event, for example `fee`, `transfer`, or `mint`. Use letters, digits, and `_`, up to 32 characters. An empty list delivers every event of the listed contracts.
+- An event is delivered when its ledger is after `start_ledger`, its contract is in `contract_ids`, and its name matches `event_names` if any are set.
+
+### Pause, resume, change, delete
+
+```bash
+# Pause: deliveries wait until you resume them.
+curl -sS -X PATCH "$BASE/v1/webhooks/$ID" -H "Authorization: Bearer $API_KEY" \
+  -H 'Content-Type: application/json' -d '{"active": false}'
+
+# Resume
+curl -sS -X PATCH "$BASE/v1/webhooks/$ID" -H "Authorization: Bearer $API_KEY" \
+  -H 'Content-Type: application/json' -d '{"active": true}'
+```
+
+A change to `url` applies to deliveries that are still pending. A change to `contract_ids` or `event_names` applies to events stored after the change.
+
+## Delivery request
+
+```
+POST <your url>
+Content-Type: application/json
+User-Agent: naralabs-atlas-webhooks/1
+X-Naralabs-Delivery: <delivery id>
+X-Naralabs-Event-Type: event.decoded | event.raw
+X-Naralabs-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256>
+```
+
+`X-Naralabs-Delivery` identifies this attempt in the delivery log. The body does not change between retries. The signature timestamp is set when each attempt is sent.
+
+### Decoded payload (`event.decoded`)
+
+Sent when a schema is registered for the event.
+
+```json
+{
+  "type": "event.decoded",
+  "event": {
+    "id": "0027261385788358656-0000000000",
+    "ledger": 6347286,
+    "decoded": true,
+    "txn_hash": "a37e37a8671290cdd8475c4b7c1b535af39351a8fe9a796ee6c9b34e82844852",
+    "event_name": "fee",
+    "contract_id": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    "decoded_fields": {
+      "amount": "200"
+    },
+    "schema_version": 1
+  },
+  "network": "testnet",
+  "created_at": "2026-12-20T09:48:08.78041191Z",
+  "endpoint_id": "b81cac09-210c-47c8-b7b0-8f27641c5d38"
+}
+```
+
+`decoded_fields` holds the fields of the registered schema, named as in the schema. `schema_version` is the version used to decode.
+
+### Raw payload (`event.raw`)
+
+Sent when no schema is registered for the event. The topics and value are the Soroban values as Atlas stores them.
+
+```json
+{
+  "type": "event.raw",
+  "event": {
+    "id": "0027261377198428160-0000000000",
+    "ledger": 6347284,
+    "decoded": false,
+    "txn_hash": "35c2c83dd559dd4c3b44ff2ab74a74caf7878fd62fa082fecec9fdeda97c3146",
+    "event_name": "transfer",
+    "contract_id": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "topics": [
+      {"symbol": "transfer"},
+      {"address": "GCNOVUE2DB4VMR5VTGKSK44LB3DBWUXEOELO4ZADR7RLYXCLXE25WG5V"},
+      {"address": "GBKYULFA4CMQKNLFLNU7MNFB26J53CXPKIEDXIUHC5GZVQ7XKCOBKLYZ"},
+      {"string": "USDC:GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"}
+    ],
+    "value": {
+      "map": {
+        "entries": [
+          {"k": {"symbol": "amount"}, "v": {"i128": "972423"}},
+          {"k": {"symbol": "to_muxed_id"}, "v": {"u64": 6539456589121746515}}
+        ]
+      }
+    }
+  },
+  "network": "testnet",
+  "created_at": "2026-12-20T09:48:02.296982877Z",
+  "endpoint_id": "b81cac09-210c-47c8-b7b0-8f27641c5d38"
+}
+```
+
+Raw payloads have no `decoded_fields` and no `schema_version`. Use `event_name` (the first topic symbol) to route them.
+
+### Metadata on both kinds
+
+| Field | Meaning |
+| --- | --- |
+| `type` | `event.decoded` or `event.raw` |
+| `network` | The network the server runs on, for example `testnet` |
+| `endpoint_id` | The registration that matched |
+| `created_at` | When the delivery was created (UTC) |
+| `event.id` | Stable event ID, `<TOID>-<index>`. Use it to deduplicate. |
+| `event.ledger` | Ledger that contained the event |
+| `event.contract_id`, `event.txn_hash` | Source contract and transaction |
+| `event.event_name` | First topic symbol, or the decoded event name. `null` if the first topic is not a symbol. |
+
+## Verify the signature
+
+The signature covers `"<t>.<raw body>"`, using your secret as the HMAC key. Check it on the raw request body, before you parse the JSON. Reject requests whose `t` is more than 5 minutes from your clock.
+
+```python
+import hashlib, hmac, time
+
+def verify(secret: str, header: str, body: bytes, tolerance: int = 300) -> bool:
+    parts = dict(p.split("=", 1) for p in header.split(","))
+    ts, sig = parts.get("t", ""), parts.get("v1", "")
+    if not ts.isdigit() or abs(time.time() - int(ts)) > tolerance:
+        return False
+    mac = hmac.new(secret.encode(), f"{ts}.".encode() + body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(mac, sig)
+
+# In your handler:
+#   ok = verify(SECRET, request.headers["X-Naralabs-Signature"], request.get_data())
+```
+
+Deduplicate on `event.id`. A second delivery with the same ID is a retry of the same event, and its body is the same.
+
+## Responses and retries
+
+- Any `2xx` response means delivered. Respond quickly, then process the event. The timeout is 10 seconds.
+- Any other response, a timeout, or a connection error means not delivered. Atlas retries after 10 seconds, 30 seconds, 1 minute, 5 minutes, 15 minutes, 30 minutes, and 1 hour. That is 8 attempts in total, after which the delivery is marked `failed`.
+- A connection error or timeout to your host pauses the rest of the current batch for that registration, so a down receiver is not hit repeatedly. Other registrations are not affected.
+- Redirects are not followed. A `3xx` response counts as a failure.
+
+Read the delivery log to see what happened:
+
+```bash
+curl -sS "$BASE/v1/webhooks/$ID/deliveries?limit=20" -H "Authorization: Bearer $API_KEY"
+```
+
+Each row has `status` (`pending`, `delivered`, or `failed`), `attempts`, `last_status_code`, `last_error`, and `delivered_at`.
+
+## Limits
+
+- Atlas sends at most 20 requests per second to one registration by default. Other registrations are sent in parallel, up to 8 requests at a time by default.
+- Only events that the indexer has stored are delivered. If the indexer watches a limited set of contracts, events outside that set are never delivered.
+- Each account can hold up to 10 registrations by default. The server operator can change this limit.
+- Replay and backfill do not send webhooks. They rewrite stored events, and webhook delivery only covers events stored by live ingest.
+
+## Known gaps
+
+- There is no manual redeliver call. A delivery that reaches `failed` is not sent again. Registering again does not resend past events, because deliveries start after the current ledger.
+- There is no endpoint to send a test event yet.
+- The delivery log has no retention policy yet.
+- To rotate a signing secret, delete the registration and register again.
