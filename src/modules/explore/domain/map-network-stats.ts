@@ -9,6 +9,7 @@ export type NetworkStatsSummary = {
   eventsToday: string;
   lastIndexedLedger: string;
   lastIndexedAgo: string;
+  ingestLag: string;
 };
 
 export function mapNetworkStatsSummary(stats: NetworkStats): NetworkStatsSummary {
@@ -21,5 +22,7 @@ export function mapNetworkStatsSummary(stats: NetworkStats): NetworkStatsSummary
     lastIndexedAgo: stats.last_indexed_at
       ? timeAgo(new Date(stats.last_indexed_at), { withAgo: true })
       : "—",
+    ingestLag:
+      stats.ingest_lag_ledgers == null ? "—" : stats.ingest_lag_ledgers.toLocaleString(),
   };
 }

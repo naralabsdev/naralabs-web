@@ -54,6 +54,11 @@ export const NETWORK_OVERVIEW = {
     tooltip:
       "Latest Stellar ledger sequence processed by the NaraLabs indexer.",
   },
+  ingestLag: {
+    sublabel: "ledgers behind chain head",
+    tooltip:
+      "How many Stellar ledgers the NaraLabs indexer is behind the latest ledger. Near 0 means the index is current.",
+  },
   eventsToday: {
     value: "1,284",
     sublabel: "last 24 hours",

@@ -45,6 +45,19 @@ export function ExplorerStatGrid({ stats }: { stats: NetworkStatsSummary }) {
         </ExplorerStatColumn>
 
         <ExplorerStatColumn
+          label="Ingest Lag"
+          tooltip={NETWORK_OVERVIEW.ingestLag.tooltip}
+          showDivider
+        >
+          <p className="text-[15px] font-semibold tracking-[-0.01em] text-neutral-900">
+            {stats.ingestLag}
+          </p>
+          <p className="mt-0.5 text-[13px] text-neutral-500">
+            {NETWORK_OVERVIEW.ingestLag.sublabel}
+          </p>
+        </ExplorerStatColumn>
+
+        <ExplorerStatColumn
           label="Events Today"
           tooltip={NETWORK_OVERVIEW.eventsToday.tooltip}
           showDivider
