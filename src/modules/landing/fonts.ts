@@ -8,6 +8,7 @@ export const satoshi = localFont({
   weight: "300 900",
   display: "swap",
   style: "normal",
+  preload: false,
 });
 
 // Body typeface used by the reference design for copy.
@@ -15,4 +16,5 @@ export const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
   display: "swap",
+  preload: false,
 });

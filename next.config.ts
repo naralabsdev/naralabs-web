@@ -34,6 +34,11 @@ const nextConfig: NextConfig = {
         destination: "/playground",
         permanent: false,
       },
+      {
+        source: "/docs/explorer/overview",
+        destination: "/docs/explorer/explorer-overview",
+        permanent: true,
+      },
     ];
   },
   async headers() {
