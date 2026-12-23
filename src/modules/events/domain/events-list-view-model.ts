@@ -13,7 +13,7 @@ export type EventsListRow = {
 
 export type EventsListViewModel = {
   items: EventsListRow[];
-  total: number;
-  page: number;
+  /** Opaque cursor for the next page, or null when this is the last page. */
+  nextCursor: string | null;
   pageSize: number;
 };

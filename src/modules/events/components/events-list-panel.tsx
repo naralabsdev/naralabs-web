@@ -16,9 +16,20 @@ import { cn } from "@/shared/lib/cn";
 import { RecentEventsTable } from "@/shared/ui/explorer-table";
 import { InputSearch } from "@/shared/ui/icons/nucleo";
 import { Input } from "@/shared/ui/input";
-import { PaginationControls } from "@/shared/ui/pagination-controls";
 import { SimpleSelect } from "@/shared/ui/simple-select";
 import { useSearchParams } from "next/navigation";
+
+const buttonClassName = cn(
+  "flex h-7 items-center justify-center gap-2 whitespace-nowrap rounded-md border border-neutral-200 bg-white px-2 text-sm text-neutral-600",
+  "outline-none hover:bg-neutral-50 focus-visible:border-neutral-500",
+  "disabled:cursor-not-allowed disabled:border-neutral-200 disabled:text-neutral-400 disabled:bg-neutral-100",
+);
+
+type Decode = "" | "decoded" | "raw";
+
+// cursors[i] loads page i + 1. The first page has no cursor. Pages are reached
+// by following next_cursor, so there is no total count and no offset.
+type Navigation = { filterKey: string; cursors: string[]; pageIndex: number };
 
 export function EventsListPanel({
   network,
@@ -30,17 +41,12 @@ export function EventsListPanel({
   const searchParams = useSearchParams();
   const initialSearch = searchParams.get("search") ?? "";
   const skipInitialFetchRef = useRef(!initialSearch.trim());
-  const [pagination, setPagination] = useState({
-    pageIndex: initialData.page,
-    pageSize: initialData.pageSize,
-  });
   const [searchInput, setSearchInput] = useState(initialSearch);
   const [debouncedSearch, setDebouncedSearch] = useState(initialSearch.trim());
-  const [decodeStatus, setDecodeStatus] = useState<"" | "decoded" | "raw">("");
-  const [totalCount, setTotalCount] = useState(
-    initialData.total ?? initialData.items.length,
-  );
+  const [decodeStatus, setDecodeStatus] = useState<Decode>("");
+  const [navState, setNavState] = useState<Navigation | null>(null);
   const [rows, setRows] = useState(initialData.items);
+  const [nextCursor, setNextCursor] = useState<string | null>(initialData.nextCursor);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -49,11 +55,14 @@ export function EventsListPanel({
     return () => window.clearTimeout(timer);
   }, [searchInput]);
 
-  useEffect(() => {
-    setPagination((current) =>
-      current.pageIndex === 1 ? current : { ...current, pageIndex: 1 },
-    );
-  }, [debouncedSearch, decodeStatus]);
+  // A changed filter starts again from the first page. It is derived during
+  // render, so the old page is never requested with the new filter.
+  const filterKey = JSON.stringify([debouncedSearch, decodeStatus]);
+  const nav: Navigation =
+    navState && navState.filterKey === filterKey
+      ? navState
+      : { filterKey, cursors: [""], pageIndex: 0 };
+  const cursor = nav.cursors[nav.pageIndex] ?? "";
 
   const loadEvents = useCallback(async () => {
     setLoading(true);
@@ -61,21 +70,21 @@ export function EventsListPanel({
     try {
       const result = await fetchEventsList({
         network,
-        page: pagination.pageIndex,
-        pageSize: pagination.pageSize,
+        cursor,
+        pageSize: initialData.pageSize,
         search: debouncedSearch,
         decodeStatus,
       });
       setRows(result.items);
-      setTotalCount(result.total);
+      setNextCursor(result.nextCursor);
     } catch {
       setError("Failed to load events. Please try again.");
       setRows([]);
-      setTotalCount(0);
+      setNextCursor(null);
     } finally {
       setLoading(false);
     }
-  }, [network, pagination.pageIndex, pagination.pageSize, debouncedSearch, decodeStatus]);
+  }, [network, cursor, debouncedSearch, decodeStatus, initialData.pageSize]);
 
   useEffect(() => {
     if (skipInitialFetchRef.current) {
@@ -84,6 +93,20 @@ export function EventsListPanel({
     }
     void loadEvents();
   }, [loadEvents]);
+
+  const goNext = () => {
+    if (!nextCursor) return;
+    setNavState({
+      filterKey,
+      cursors: [...nav.cursors.slice(0, nav.pageIndex + 1), nextCursor],
+      pageIndex: nav.pageIndex + 1,
+    });
+  };
+
+  const goPrevious = () => {
+    if (nav.pageIndex === 0) return;
+    setNavState({ ...nav, filterKey, pageIndex: nav.pageIndex - 1 });
+  };
 
   return (
     <div className={explorerListPanelRootClass}>
@@ -109,9 +132,7 @@ export function EventsListPanel({
           <SimpleSelect
             aria-label="Decode status"
             value={decodeStatus}
-            onValueChange={(nextValue) =>
-              setDecodeStatus(nextValue as "" | "decoded" | "raw")
-            }
+            onValueChange={(nextValue) => setDecodeStatus(nextValue as Decode)}
             className="min-w-[10rem]"
             placeholder="All statuses"
             options={[
@@ -134,12 +155,31 @@ export function EventsListPanel({
       </div>
 
       <div className={explorerListPaginationClass}>
-        <PaginationControls
-          pagination={pagination}
-          setPagination={setPagination}
-          totalCount={totalCount}
-          unit={(plural) => `event${plural ? "s" : ""}`}
-        />
+        <div className="flex items-center justify-between gap-2 text-sm leading-6 text-neutral-600">
+          <span>
+            Page <span className="font-medium">{nav.pageIndex + 1}</span>
+            {" · "}
+            {rows.length} {rows.length === 1 ? "event" : "events"}
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className={buttonClassName}
+              onClick={goPrevious}
+              disabled={loading || nav.pageIndex === 0}
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              className={buttonClassName}
+              onClick={goNext}
+              disabled={loading || !nextCursor}
+            >
+              Next
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );

@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default async function EventsPage() {
   const network = getDefaultNetwork();
   const [events, stats] = await Promise.all([
-    fetchEventsList({ network, page: 1, pageSize: 20 }),
+    fetchEventsList({ network, pageSize: 20 }),
     // Stats are optional on this page: if they fail, the list still renders.
     fetchNetworkStats(network).catch(() => null),
   ]);

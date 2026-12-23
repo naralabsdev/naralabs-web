@@ -18,6 +18,11 @@ export type EventsListPayload = PaginatedListPayload<{
   decode_status: string;
 }>;
 
+export type EventsCursorPayload = Omit<EventsListPayload, "total" | "page" | "page_size"> & {
+  page_size: number;
+  next_cursor?: string;
+};
+
 export type ContractsListPayload = PaginatedListPayload<{
   contract_id: string;
   display_name?: string | null;
