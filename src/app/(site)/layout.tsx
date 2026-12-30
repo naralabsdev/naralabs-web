@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { AppProviders } from "@/app/(site)/providers";
 import { FAVICON_MANIFEST_PATH, SITE_FAVICONS } from "@/shared/config/favicons";
 import { siteConfig } from "@/shared/config/site";
+import { GoogleTagManagerNoscript, GoogleTagManagerScript } from "@/shared/infra/analytics/google-tag-manager";
 
 import "../globals.css";
 
@@ -23,6 +24,8 @@ export default function SiteRootLayout({
   return (
     <html lang="en">
       <body className="antialiased">
+        <GoogleTagManagerNoscript />
+        <GoogleTagManagerScript />
         <AppProviders>{children}</AppProviders>
         <Analytics />
       </body>

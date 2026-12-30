@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { filterDocsPageMap } from "@/app/(docs)/filter-docs-page-map";
 import { FAVICON_MANIFEST_PATH, SITE_FAVICONS } from "@/shared/config/favicons";
 import { getGithubUrl } from "@/shared/config/site";
+import { GoogleTagManagerNoscript, GoogleTagManagerScript } from "@/shared/infra/analytics/google-tag-manager";
 import { Logo } from "@/shared/ui/logo";
 
 export const metadata: Metadata = {
@@ -48,6 +49,8 @@ export default async function DocsRootLayout({ children }: { children: ReactNode
         <link rel="stylesheet" href="/docs-theme.css" />
       </head>
       <body>
+        <GoogleTagManagerNoscript />
+        <GoogleTagManagerScript />
         <Layout
           navbar={navbar}
           footer={footer}
